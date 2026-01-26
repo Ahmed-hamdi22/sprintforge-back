@@ -5,6 +5,7 @@ const { PrismaClient } = require('@prisma/client');
 
 const prisma = new PrismaClient();
 const base = process.env.API_URL || 'http://localhost:4000';
+const frontend = process.env.FRONTEND_URL;
 const email = `smoke-${randomUUID()}@example.invalid`;
 const otherEmail = `smoke-${randomUUID()}@example.invalid`;
 let userId;
@@ -12,13 +13,19 @@ let otherUserId;
 let workspaceId;
 
 async function request(path, method, body, token, expected = 200) {
-  const response = await fetch(`${base}${path}`, {
+  const url = frontend ? `${frontend}${path.startsWith('/auth/') ? '/api' : '/api/data'}${path}` : `${base}${path}`;
+  const response = await fetch(url, {
     method,
-    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    headers: { 'content-type': 'application/json', ...(token ? frontend ? { cookie: token } : { authorization: `Bearer ${token}` } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await response.json();
-  assert.equal(response.status, expected, `${method} ${path}: ${JSON.stringify(data)}`);
+  assert.equal(response.status, frontend && path.startsWith('/auth/') && expected === 201 ? 200 : expected, `${method} ${path}: ${JSON.stringify(data)}`);
+  if (frontend && path.startsWith('/auth/') && response.ok) {
+    const cookie = response.headers.get('set-cookie');
+    assert.ok(cookie?.includes('HttpOnly'), 'Session cookie must be HTTP only');
+    data.accessToken = cookie.split(';')[0];
+  }
   return data;
 }
 
@@ -41,9 +48,30 @@ async function main() {
     const other = await request('/auth/register', 'POST', { email: otherEmail, name: 'Other User', password: 'safe-test-password' }, undefined, 201);
     otherUserId = other.user.id;
     await request(`/projects/${project.id}/tasks`, 'GET', undefined, other.accessToken, 403);
+    await request(`/workspaces/${workspace.id}/invitations`, 'GET', undefined, other.accessToken, 403);
+    await request(`/workspaces/${workspace.id}/members`, 'GET', undefined, other.accessToken, 403);
+    const invitation = await request(`/workspaces/${workspace.id}/invitations`, 'POST', { email: otherEmail, role: 'MEMBER' }, token, 201);
+    await request('/invitations/accept', 'POST', { token: invitation.token }, token, 403);
+    const listed = await request(`/workspaces/${workspace.id}/invitations`, 'GET', undefined, token);
+    assert.equal('tokenHash' in listed[0], false);
+    const storedInvitation = await prisma.workspaceInvitation.findUnique({ where: { id: invitation.id } });
+    assert.notEqual(storedInvitation.tokenHash, invitation.token);
+    await request('/invitations/accept', 'POST', { token: invitation.token }, other.accessToken, 201);
+    await request('/invitations/accept', 'POST', { token: invitation.token }, other.accessToken, 409);
+    await request(`/workspaces/${workspace.id}/invitations`, 'POST', { email: otherEmail, role: 'ADMIN' }, token, 409);
+    await request(`/workspaces/${workspace.id}/invitations`, 'POST', { email: 'denied@example.invalid', role: 'MEMBER' }, other.accessToken, 403);
+    const team = await request(`/workspaces/${workspace.id}/members`, 'GET', undefined, other.accessToken);
+    assert.equal(team.role, 'MEMBER');
+    assert.equal(team.members.length, 2);
+    await request(`/workspaces/${workspace.id}/projects`, 'POST', { name: 'Denied Project', key: 'DENIED' }, other.accessToken, 403);
+    await request(`/projects/${project.id}/tasks`, 'GET', undefined, other.accessToken);
+    const memberTask = await request(`/projects/${project.id}/tasks`, 'POST', { title: 'Member Task' }, other.accessToken, 201);
+    await request(`/projects/${project.id}/tasks/${memberTask.id}`, 'PATCH', { status: 'IN_PROGRESS' }, other.accessToken);
+    await prisma.membership.update({ where: { userId_workspaceId: { userId: otherUserId, workspaceId: workspace.id } }, data: { role: 'ADMIN' } });
+    await request(`/workspaces/${workspace.id}/projects`, 'POST', { name: 'Admin Project', key: 'ADMIN' }, other.accessToken, 201);
     const stored = await prisma.task.findUnique({ where: { id: task.id } });
     assert.equal(stored.status, 'DONE');
-    console.log('PASS register, login, unauthenticated rejection, workspace, project, task create/update/read, cross-workspace rejection, Neon read/write');
+    console.log(`PASS ${frontend ? 'frontend cookie proxy' : 'backend API'}: auth, invitations, token replay rejection, team membership, role permissions, isolation, Neon persistence`);
   } finally {
     if (workspaceId) await prisma.workspace.delete({ where: { id: workspaceId } });
     if (userId) await prisma.user.delete({ where: { id: userId } });
