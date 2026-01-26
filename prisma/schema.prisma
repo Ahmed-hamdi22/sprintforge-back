@@ -24,7 +24,23 @@ model Workspace {
   slug        String       @unique
   memberships Membership[]
   projects    Project[]
+  invitations WorkspaceInvitation[]
   createdAt   DateTime     @default(now())
+}
+
+model WorkspaceInvitation {
+  id          String    @id @default(cuid())
+  workspaceId String
+  email       String
+  role        Role      @default(MEMBER)
+  tokenHash   String    @unique
+  invitedById String
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, createdAt])
 }
 
 model Membership {
