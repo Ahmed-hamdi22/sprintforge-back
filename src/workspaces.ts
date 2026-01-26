@@ -29,6 +29,11 @@ export class AccessService {
     if (!membership) throw new ForbiddenException('Workspace access denied');
     return membership;
   }
+  async workspaceWriter(userId: string, workspaceId: string) {
+    const membership = await this.workspace(userId, workspaceId);
+    if (membership.role === 'MEMBER') throw new ForbiddenException('Workspace write access denied');
+    return membership;
+  }
   async project(userId: string, projectId: string) {
     const project = await this.prisma.project.findUnique({ where: { id: projectId } });
     if (!project) throw new ForbiddenException('Project access denied');
@@ -57,7 +62,7 @@ export class WorkspacesController {
   }
   @Post(':id/projects')
   async createProject(@Req() req: { user: { sub: string } }, @Param('id') id: string, @Body() dto: CreateProjectDto) {
-    await this.access.workspace(req.user.sub, id);
+    await this.access.workspaceWriter(req.user.sub, id);
     return this.prisma.project.create({ data: { workspaceId: id, name: dto.name.trim(), key: dto.key.toUpperCase().trim(), description: dto.description } });
   }
 }
