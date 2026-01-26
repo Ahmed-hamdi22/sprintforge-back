@@ -60,6 +60,12 @@ export class WorkspacesController {
     await this.access.workspace(req.user.sub, id);
     return this.prisma.project.findMany({ where: { workspaceId: id, archived: false }, include: { _count: { select: { tasks: true } } } });
   }
+  @Get(':id/members')
+  async members(@Req() req: { user: { sub: string } }, @Param('id') id: string) {
+    const membership = await this.access.workspace(req.user.sub, id);
+    const members = await this.prisma.membership.findMany({ where: { workspaceId: id }, select: { id: true, role: true, user: { select: { id: true, name: true, email: true } } } });
+    return { role: membership.role, members };
+  }
   @Post(':id/projects')
   async createProject(@Req() req: { user: { sub: string } }, @Param('id') id: string, @Body() dto: CreateProjectDto) {
     await this.access.workspaceWriter(req.user.sub, id);

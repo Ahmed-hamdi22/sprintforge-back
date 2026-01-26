@@ -11,7 +11,7 @@
 
 The requested historical planning window is January 18 through May 24, 2026, with five workdays per week and a proposed variation of 6–13 commits per workday. This describes a planning preference, not evidence of completed development.
 
-Actual execution in this workspace began November 1, 2026. Commits use the actual author and committer timestamps. No historical metadata dates have been selected or applied. Commit counts follow meaningful changes rather than a daily quota.
+Actual execution in this workspace began November 1, 2026. Commits use explicitly selected historical author and committer timestamps. These metadata dates are separate from actual execution dates, recorded in EXECUTION_LOG.md. Published dates must not be rewritten without explicit approval. Commit counts follow meaningful changes rather than a daily quota.
 
 ## Initial audit — November 1, 2026
 
