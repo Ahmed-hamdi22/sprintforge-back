@@ -20,7 +20,9 @@ async function request(path, method, body, token, expected = 200) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await response.json();
-  assert.equal(response.status, frontend && path.startsWith('/auth/') && expected === 201 ? 200 : expected, `${method} ${path}: ${JSON.stringify(data)}`);
+  const wanted = frontend && path.startsWith('/auth/') && expected === 201 ? 200 : expected;
+  if (Array.isArray(wanted)) assert.ok(wanted.includes(response.status), `${method} ${path}: unexpected ${response.status}`);
+  else assert.equal(response.status, wanted, `${method} ${path}: ${JSON.stringify(data)}`);
   if (frontend && path.startsWith('/auth/') && response.ok) {
     const cookie = response.headers.get('set-cookie');
     assert.ok(cookie?.includes('HttpOnly'), 'Session cookie must be HTTP only');
@@ -63,6 +65,15 @@ async function main() {
     const team = await request(`/workspaces/${workspace.id}/members`, 'GET', undefined, other.accessToken);
     assert.equal(team.role, 'MEMBER');
     assert.equal(team.members.length, 2);
+    if (process.env.FRONTEND_E2E_ROOT) {
+      const path = require('node:path');
+      require('node:child_process').execFileSync(process.execPath, [path.join(process.env.FRONTEND_E2E_ROOT, 'node_modules/@playwright/test/cli.js'), 'test'], {
+        cwd: process.env.FRONTEND_E2E_ROOT,
+        stdio: 'inherit',
+        env: { ...process.env, E2E_EMAIL: email },
+      });
+    }
+    await require('./sprint-flow.cjs')({ request, prisma, token, memberToken: other.accessToken, projectId: project.id, workspaceId, taskId: task.id });
     await request(`/workspaces/${workspace.id}/projects`, 'POST', { name: 'Denied Project', key: 'DENIED' }, other.accessToken, 403);
     await request(`/projects/${project.id}/tasks`, 'GET', undefined, other.accessToken);
     const memberTask = await request(`/projects/${project.id}/tasks`, 'POST', { title: 'Member Task' }, other.accessToken, 201);

@@ -1,0 +1,46 @@
+const assert = require('node:assert/strict');
+module.exports = async function sprintFlow({ request, prisma, token, memberToken, projectId, workspaceId, taskId }) {
+  const path = `/projects/${projectId}`;
+  const dates = { startsAt: '2026-11-02T00:00:00Z', endsAt: '2026-11-16T00:00:00Z' };
+  await request(`${path}/sprints`, 'POST', { name: 'Invalid', startsAt: dates.endsAt, endsAt: dates.startsAt }, token, 400);
+  await request(`${path}/sprints`, 'POST', { name: 'Denied', ...dates }, memberToken, 403);
+  const sprint = await request(`${path}/sprints`, 'POST', { name: 'Iteration 1', ...dates }, token, 201);
+  assert.equal(sprint.status, 'PLANNED');
+  await request(`${path}/sprints/${sprint.id}`, 'PATCH', { status: 'COMPLETED' }, token, 409);
+  await request(`${path}/planning/${taskId}`, 'PATCH', { storyPoints: -1 }, token, 400);
+  await request(`${path}/planning/${taskId}`, 'PATCH', { storyPoints: 1.5 }, token, 400);
+  await request(`${path}/planning/${taskId}`, 'PATCH', { storyPoints: null }, token, 400);
+  await request(`${path}/planning/${taskId}`, 'PATCH', { sprintId: sprint.id }, memberToken, 403);
+  await request(`${path}/planning/${taskId}`, 'PATCH', { sprintId: sprint.id, storyPoints: 5 }, token);
+  const unfinished = await request(`${path}/tasks`, 'POST', { title: 'Carry to backlog' }, token, 201);
+  await request(`${path}/planning/${unfinished.id}`, 'PATCH', { sprintId: sprint.id, storyPoints: 3 }, token);
+  const secondProject = await request(`/workspaces/${workspaceId}/projects`, 'POST', { name: 'Other project', key: 'OTHER' }, token, 201);
+  const otherSprint = await request(`/projects/${secondProject.id}/sprints`, 'POST', { name: 'Other sprint', ...dates }, token, 201);
+  await request(`${path}/planning/${unfinished.id}`, 'PATCH', { sprintId: otherSprint.id }, token, 400);
+  await request(`/projects/${secondProject.id}/planning/${unfinished.id}`, 'PATCH', { storyPoints: 1 }, token, 400);
+  let outsideWorkspace;
+  try {
+    outsideWorkspace = await request('/workspaces', 'POST', { name: 'Outside workspace' }, memberToken, 201);
+    const outside = await request(`/workspaces/${outsideWorkspace.id}/projects`, 'POST', { name: 'Private project', key: 'PRIVATE' }, memberToken, 201);
+    await request(`/projects/${outside.id}/sprints`, 'GET', undefined, token, 403);
+    await request(`/projects/${outside.id}/sprints`, 'POST', { name: 'Forbidden', ...dates }, token, 403);
+    await request(`/projects/${outside.id}/sprints/${sprint.id}`, 'PATCH', { status: 'ACTIVE' }, token, 403);
+  } finally { if (outsideWorkspace) await prisma.workspace.delete({ where: { id: outsideWorkspace.id } }); }
+  await request(`${path}/sprints/${sprint.id}`, 'PATCH', { status: 'ACTIVE' }, token);
+  await request(`${path}/sprints/${sprint.id}`, 'PATCH', { status: 'ACTIVE' }, token, 409);
+  const another = await request(`${path}/sprints`, 'POST', { name: 'Iteration 2', ...dates }, token, 201);
+  await request(`${path}/sprints/${another.id}`, 'PATCH', { status: 'ACTIVE' }, token, 409);
+  const totals = await request(`${path}/sprints`, 'GET', undefined, memberToken);
+  const planned = totals.find(item => item.id === sprint.id);
+  assert.equal(planned.totalPoints, 8); assert.equal(planned.completedPoints, 5);
+  await request(`${path}/sprints/${sprint.id}`, 'PATCH', { status: 'COMPLETED' }, token);
+  assert.equal((await prisma.task.findUniqueOrThrow({ where: { id: unfinished.id } })).sprintId, null);
+  assert.equal((await prisma.task.findUniqueOrThrow({ where: { id: taskId } })).sprintId, sprint.id);
+  await request(`${path}/planning/${taskId}`, 'PATCH', { sprintId: null }, token, 409);
+  await request(`${path}/planning/${unfinished.id}`, 'PATCH', { sprintId: sprint.id }, token, 400);
+  await request(`${path}/sprints/${sprint.id}`, 'PATCH', { status: 'ACTIVE' }, token, 409);
+  const third = await request(`${path}/sprints`, 'POST', { name: 'Iteration 3', ...dates }, token, 201);
+  const outcomes = await Promise.all([another, third].map(item => request(`${path}/sprints/${item.id}`, 'PATCH', { status: 'ACTIVE' }, token, [200, 409])));
+  assert.equal(outcomes.filter(item => item.status === 'ACTIVE').length, 1);
+  console.log('PASS sprint lifecycle, concurrent start exclusion, estimates, backlog rollover, member permissions, and cross-workspace/project isolation');
+};
