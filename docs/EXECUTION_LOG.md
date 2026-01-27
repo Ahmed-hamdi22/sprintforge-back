@@ -9,3 +9,11 @@ Existing commits: role permissions at 09:00 and invitation schema at 10:30. Rema
 Preserved unfinished work in a local backup outside both repositories. Added invitation creation/acceptance and member listing. Acceptance preserves existing roles and checks the inviter still has authority. Tests cover wrong-account acceptance, token reuse, token hashing, restricted member actions, workspace isolation, and the frontend HTTP-only cookie proxy.
 
 Validated on isolated Neon branch `codex-invitations-20261102`; both migrations are applied there. Production has not been migrated in this session. Type checks and production builds passed. Backend and frontend-proxy integration tests passed and removed their test records.
+
+### Invitation release and sprint schema follow-up
+
+Both invitation PRs (#2 in each repository) passed GitHub CI and were merged by fast-forward. The production invitation migration then applied successfully after refreshing an invalid local direct URL from Neon; no credentials were printed or committed.
+
+The user approved January 27 metadata slots: 09:00 schema, 10:30 sprint lifecycle API, 12:00 authorization/integration tests, 14:00 backlog UI, 15:30 sprint-planning UI, 17:00 frontend tests. The 6–13 planning target is combined across both repositories; shortfalls must be reported without padding. All existing history and assigned dates are final. New historical date allocations require approval.
+
+Actual November 2 work started the sprint schema on `codex/sprint-planning`: project sprints, planned/active/completed states, task sprint assignment, and story points. Type check and build passed. The additive migration and database smoke test passed on the isolated branch, including preserving tasks when their sprint is deleted. The sprint migration has not been applied to production. The lifecycle API and frontend sprint planning remain pending.
