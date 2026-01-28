@@ -54,3 +54,7 @@ Follow-up: user approved January 28, 2026 at 17:30 (Africa/Cairo) for the circul
 
 User correction: repositories keep independent CI; no cross-repository checkout or token dependency. Added real ESLint checks. Local lint, typecheck, and build passed. Actual execution November 3; approved metadata January 28 at 18:45 Africa/Cairo. Cross-repository live tests remain local/configured-environment checks and are not claimed by independent CI. Existing history preserved.
 
+### Lockfile compatibility follow-up — November 4, 2026
+
+Actual validation and publication of this follow-up occurred November 4, 2026 (Africa/Cairo). The user approved January 28, 2026 at 19:00 +02:00 for author/committer metadata only. CI's npm 10.9.9 rejected the previous lockfile because a nested webpack peer entry was missing. Regenerated the lockfile with npm 10.9.9; the same version's `ci --dry-run --ignore-scripts --no-audit` exited 0 and reported `added 1 package in 3s`. No application dependency declarations or existing commits were changed. Independent CI remains the merge gate; local cross-repository live-suite limitations above still apply.
+
