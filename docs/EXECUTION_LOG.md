@@ -51,3 +51,6 @@ Release validation note: local backend workflow tests and focused browser tests 
 
 Follow-up: user approved January 28, 2026 at 17:30 (Africa/Cairo) for the circular-import fix. Actual validation occurred November 3. Clean CI exposed an unnecessary controller re-export creating a cycle; removed it. Build/typecheck and runtime DI metadata checks pass. Existing published commits remain untouched.
 
+
+User correction: repositories keep independent CI; no cross-repository checkout or token dependency. Added real ESLint checks. Local lint, typecheck, and build passed. Actual execution November 3; approved metadata January 28 at 18:45 Africa/Cairo. Cross-repository live tests remain local/configured-environment checks and are not claimed by independent CI. Existing history preserved.
+

@@ -1,4 +1,4 @@
-import { Body, ConflictException, Controller, Get, Injectable, Post, Req, UnauthorizedException, CanActivate, ExecutionContext } from '@nestjs/common';
+import { Body, ConflictException, Controller, Injectable, Post, UnauthorizedException, CanActivate, ExecutionContext } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { IsEmail, IsString, MinLength } from 'class-validator';
 import { compare, hash } from 'bcryptjs';

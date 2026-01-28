@@ -10,7 +10,8 @@
     "test": "node scripts/smoke.cjs",
     "db:generate": "prisma generate",
     "db:migrate": "node scripts/migrate.cjs",
-    "test:smoke": "node scripts/smoke.cjs"
+    "test:smoke": "node scripts/smoke.cjs",
+    "lint": "eslint src scripts *.ts *.mjs --no-error-on-unmatched-pattern"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.0",
@@ -31,7 +32,9 @@
     "@types/bcryptjs": "^2.4.6",
     "@types/express": "^5.0.0",
     "@types/node": "^22.0.0",
+    "eslint": "^9.39.5",
     "prisma": "6.19.0",
-    "typescript": "^5.9.0"
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.72.1"
   }
 }
