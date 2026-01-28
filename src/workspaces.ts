@@ -2,7 +2,6 @@ import { Body, Controller, ForbiddenException, Get, Injectable, Param, Post, Req
 import { IsOptional, IsString, MinLength } from 'class-validator';
 import { AuthGuard } from './auth';
 import { PrismaService } from './prisma.service';
-export { ProjectsController } from './tasks';
 
 class CreateWorkspaceDto { @IsString() @MinLength(2) name!: string; }
 class CreateProjectDto {

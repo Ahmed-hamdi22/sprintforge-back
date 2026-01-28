@@ -48,3 +48,6 @@ Final local verification on November 3 passed: both production builds and TypeSc
 
 Release validation note: local backend workflow tests and focused browser tests passed, but a complete local rerun remained interrupted by Neon connection/transaction timeouts. The latest complete browser attempt passed 7/8 tests; the live drag test was corrected to wait for pickup and disable animated test scrolling. Paired frontend CI now validates all eight browser tests against the exact backend commit and disposable PostgreSQL before merge. No local all-pass result is claimed. Actual work remains November 3.
 
+
+Follow-up: user approved January 28, 2026 at 17:30 (Africa/Cairo) for the circular-import fix. Actual validation occurred November 3. Clean CI exposed an unnecessary controller re-export creating a cycle; removed it. Build/typecheck and runtime DI metadata checks pass. Existing published commits remain untouched.
+
