@@ -8,6 +8,25 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: sprintforge
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/sprintforge?schema=public
+      DATABASE_URL_UNPOOLED: postgresql://postgres:postgres@localhost:5432/sprintforge?schema=public
+      JWT_SECRET: ci-only-disposable-database-session-secret
+      API_URL: http://localhost:4000
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,3 +37,15 @@ jobs:
       - run: npm run db:generate
       - run: npm run typecheck
       - run: npm run build
+      - run: npm run db:migrate
+      - name: Test API authorization and persistence
+        run: |
+          npm start > /tmp/sprintforge-api.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --silent http://localhost:4000/workspaces > /dev/null; then break; fi
+            sleep 1
+          done
+          npm test
+      - name: Show API log on failure
+        if: failure()
+        run: cat /tmp/sprintforge-api.log || true

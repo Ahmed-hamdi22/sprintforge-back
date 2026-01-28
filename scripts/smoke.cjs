@@ -16,6 +16,7 @@ async function request(path, method, body, token, expected = 200) {
   const url = frontend ? `${frontend}${path.startsWith('/auth/') ? '/api' : '/api/data'}${path}` : `${base}${path}`;
   const response = await fetch(url, {
     method,
+    signal: AbortSignal.timeout(30000),
     headers: { 'content-type': 'application/json', ...(token ? frontend ? { cookie: token } : { authorization: `Bearer ${token}` } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
@@ -65,12 +66,18 @@ async function main() {
     const team = await request(`/workspaces/${workspace.id}/members`, 'GET', undefined, other.accessToken);
     assert.equal(team.role, 'MEMBER');
     assert.equal(team.members.length, 2);
+    console.log('PASS authentication, task setup, invitation acceptance, and team membership; testing collaboration');
+    await require('./collaboration-flow.cjs')({ request, prisma, token, memberToken: other.accessToken, userId, memberId: otherUserId, projectId: project.id, workspaceId, taskId: task.id });
     if (process.env.FRONTEND_E2E_ROOT) {
       const path = require('node:path');
-      require('node:child_process').execFileSync(process.execPath, [path.join(process.env.FRONTEND_E2E_ROOT, 'node_modules/@playwright/test/cli.js'), 'test'], {
-        cwd: process.env.FRONTEND_E2E_ROOT,
-        stdio: 'inherit',
-        env: { ...process.env, E2E_EMAIL: email },
+      await new Promise((resolve, reject) => {
+        const child = require('node:child_process').spawn(process.execPath, [path.join(process.env.FRONTEND_E2E_ROOT, 'node_modules/@playwright/test/cli.js'), 'test'], {
+          cwd: process.env.FRONTEND_E2E_ROOT,
+          stdio: 'inherit',
+          env: { ...process.env, E2E_EMAIL: email, E2E_MEMBER_EMAIL: otherEmail, E2E_MEMBER_ID: otherUserId },
+        });
+        child.once('error', reject);
+        child.once('exit', code => code === 0 ? resolve() : reject(new Error(`Browser tests exited with code ${code}`)));
       });
     }
     await require('./sprint-flow.cjs')({ request, prisma, token, memberToken: other.accessToken, projectId: project.id, workspaceId, taskId: task.id });
@@ -83,11 +90,20 @@ async function main() {
     const stored = await prisma.task.findUnique({ where: { id: task.id } });
     assert.equal(stored.status, 'DONE');
     console.log(`PASS ${frontend ? 'frontend cookie proxy' : 'backend API'}: auth, invitations, token replay rejection, team membership, role permissions, isolation, Neon persistence`);
+  } catch (error) {
+    console.error('Smoke test failed before cleanup:', error);
+    throw error;
   } finally {
-    if (workspaceId) await prisma.workspace.delete({ where: { id: workspaceId } });
-    if (userId) await prisma.user.delete({ where: { id: userId } });
-    if (otherUserId) await prisma.user.delete({ where: { id: otherUserId } });
+    const failures = [];
+    async function clean(label, operation) {
+      try { await operation(); }
+      catch (cause) { failures.push(new Error(`Failed to clean ${label}`, { cause })); }
+    }
+    if (workspaceId) await clean(`workspace ${workspaceId}`, () => prisma.workspace.delete({ where: { id: workspaceId } }));
+    if (userId) await clean(`user ${userId}`, () => prisma.user.delete({ where: { id: userId } }));
+    if (otherUserId) await clean(`user ${otherUserId}`, () => prisma.user.delete({ where: { id: otherUserId } }));
     await prisma.$disconnect();
+    if (failures.length) throw new AggregateError(failures, 'Smoke fixture cleanup failed');
   }
 }
 
