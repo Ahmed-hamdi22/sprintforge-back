@@ -6,13 +6,15 @@ import { AccessService, ProjectsController, WorkspacesController } from './works
 import { PrismaService } from './prisma.service';
 import { InvitationsController, WorkspaceInvitationsController } from './invitations';
 import { SprintsController } from './sprints';
+import { CommentsController } from './comments';
+import { ActivityController, NotificationsController } from './feeds';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, envFilePath: ['.env.local', '.env'] }),
     JwtModule.registerAsync({ inject: [ConfigService], useFactory: (config: ConfigService) => ({ secret: config.getOrThrow<string>('JWT_SECRET'), signOptions: { expiresIn: '15m' } }) }),
   ],
-  controllers: [AuthController, WorkspacesController, ProjectsController, WorkspaceInvitationsController, InvitationsController, SprintsController],
+  controllers: [AuthController, WorkspacesController, ProjectsController, WorkspaceInvitationsController, InvitationsController, SprintsController, CommentsController, ActivityController, NotificationsController],
   providers: [PrismaService, AuthGuard, AccessService],
 })
 export class AppModule {}

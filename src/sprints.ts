@@ -3,6 +3,7 @@ import { IsDateString, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, M
 import { AuthGuard } from './auth';
 import { AccessService } from './workspaces';
 import { PrismaService } from './prisma.service';
+import { recordActivity } from './activity-record';
 
 class CreateSprintDto {
   @IsString() @MinLength(2) @MaxLength(100) name!: string;
@@ -23,6 +24,7 @@ export class SprintsController {
   private async writer(userId: string, projectId: string) {
     const project = await this.access.project(userId, projectId);
     await this.access.workspaceWriter(userId, project.workspaceId);
+    return project;
   }
   @Get('sprints')
   async list(@Req() req: { user: { sub: string } }, @Param('projectId') projectId: string) {
@@ -32,13 +34,17 @@ export class SprintsController {
   }
   @Post('sprints')
   async create(@Req() req: { user: { sub: string } }, @Param('projectId') projectId: string, @Body() dto: CreateSprintDto) {
-    await this.writer(req.user.sub, projectId);
+    const project = await this.writer(req.user.sub, projectId);
     if (dto.name.trim().length < 2 || new Date(dto.endsAt) <= new Date(dto.startsAt)) throw new BadRequestException('Provide a name and an end date after the start date');
-    return this.prisma.sprint.create({ data: { projectId, name: dto.name.trim(), goal: dto.goal?.trim(), startsAt: new Date(dto.startsAt), endsAt: new Date(dto.endsAt) } });
+    return this.prisma.$transaction(async tx => {
+      const sprint = await tx.sprint.create({ data: { projectId, name: dto.name.trim(), goal: dto.goal?.trim(), startsAt: new Date(dto.startsAt), endsAt: new Date(dto.endsAt) } });
+      await recordActivity(tx, { workspaceId: project.workspaceId, projectId, actorId: req.user.sub, kind: 'SPRINT_CREATED', summary: `Created sprint “${sprint.name}”` });
+      return sprint;
+    });
   }
   @Patch('sprints/:sprintId')
   async transition(@Req() req: { user: { sub: string } }, @Param('projectId') projectId: string, @Param('sprintId') sprintId: string, @Body() dto: TransitionSprintDto) {
-    await this.writer(req.user.sub, projectId);
+    const project = await this.writer(req.user.sub, projectId);
     return this.prisma.$transaction(async tx => {
       // Serialize lifecycle and planning writes per project, including concurrent starts.
       await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${projectId} FOR UPDATE`;
@@ -51,12 +57,14 @@ export class SprintsController {
         if (sprint.status !== 'ACTIVE') throw new ConflictException('Only an active sprint can complete');
         await tx.task.updateMany({ where: { projectId, sprintId, status: { not: 'DONE' } }, data: { sprintId: null } });
       }
-      return tx.sprint.update({ where: { id: sprintId }, data: { status: dto.status, completedAt: dto.status === 'COMPLETED' ? new Date() : null } });
+      const updated = await tx.sprint.update({ where: { id: sprintId }, data: { status: dto.status, completedAt: dto.status === 'COMPLETED' ? new Date() : null } });
+      await recordActivity(tx, { workspaceId: project.workspaceId, projectId, actorId: req.user.sub, kind: dto.status === 'ACTIVE' ? 'SPRINT_STARTED' : 'SPRINT_COMPLETED', summary: `${dto.status === 'ACTIVE' ? 'Started' : 'Completed'} sprint “${sprint.name}”${dto.status === 'COMPLETED' ? '; unfinished tasks returned to backlog' : ''}` });
+      return updated;
     });
   }
   @Patch('planning/:taskId')
   async plan(@Req() req: { user: { sub: string } }, @Param('projectId') projectId: string, @Param('taskId') taskId: string, @Body() dto: PlanTaskDto) {
-    await this.writer(req.user.sub, projectId);
+    const project = await this.writer(req.user.sub, projectId);
     if (dto.storyPoints === null) throw new BadRequestException('Story points must be a number');
     return this.prisma.$transaction(async tx => {
       await tx.$queryRaw`SELECT id FROM "Project" WHERE id = ${projectId} FOR UPDATE`;
@@ -70,7 +78,10 @@ export class SprintsController {
         const target = await tx.sprint.findFirst({ where: { id: dto.sprintId, projectId, status: { not: 'COMPLETED' } } });
         if (!target) throw new BadRequestException('Choose a planned or active sprint in this project');
       }
-      return tx.task.update({ where: { id: taskId }, data: { sprintId: dto.sprintId, storyPoints: dto.storyPoints } });
+      if ((dto.sprintId === undefined || dto.sprintId === task.sprintId) && (dto.storyPoints === undefined || dto.storyPoints === task.storyPoints)) return task;
+      const updated = await tx.task.update({ where: { id: taskId }, data: { sprintId: dto.sprintId, storyPoints: dto.storyPoints } });
+      await recordActivity(tx, { workspaceId: project.workspaceId, projectId, taskId, actorId: req.user.sub, kind: 'TASK_PLANNED', summary: `Updated plan for “${task.title.slice(0, 200)}” (${updated.storyPoints} points; ${updated.sprintId ? 'assigned to sprint' : 'backlog'})` });
+      return updated;
     });
   }
 }

@@ -3,6 +3,7 @@ import { IsEnum, IsOptional, IsString, MinLength } from 'class-validator';
 import { Priority, TaskStatus } from '@prisma/client';
 import { AuthGuard } from './auth';
 import { PrismaService } from './prisma.service';
+import { recordActivity } from './activity-record';
 
 class CreateWorkspaceDto { @IsString() @MinLength(2) name!: string; }
 class CreateProjectDto {
@@ -84,14 +85,27 @@ export class ProjectsController {
   }
   @Post(':id/tasks')
   async createTask(@Req() req: { user: { sub: string } }, @Param('id') id: string, @Body() dto: CreateTaskDto) {
-    await this.access.project(req.user.sub, id);
-    return this.prisma.task.create({ data: { projectId: id, title: dto.title.trim(), description: dto.description, priority: dto.priority } });
+    const project = await this.access.project(req.user.sub, id);
+    return this.prisma.$transaction(async tx => {
+      const task = await tx.task.create({ data: { projectId: id, title: dto.title.trim(), description: dto.description, priority: dto.priority } });
+      await recordActivity(tx, { workspaceId: project.workspaceId, projectId: id, taskId: task.id, actorId: req.user.sub, kind: 'TASK_CREATED', summary: `Created task “${task.title.slice(0, 200)}”` });
+      return task;
+    });
   }
   @Patch(':projectId/tasks/:taskId')
   async updateTask(@Req() req: { user: { sub: string } }, @Param('projectId') projectId: string, @Param('taskId') taskId: string, @Body() dto: UpdateTaskDto) {
-    await this.access.project(req.user.sub, projectId);
-    const result = await this.prisma.task.updateMany({ where: { id: taskId, projectId }, data: dto });
-    if (!result.count) throw new ForbiddenException('Task access denied');
-    return this.prisma.task.findUnique({ where: { id: taskId } });
+    const project = await this.access.project(req.user.sub, projectId);
+    return this.prisma.$transaction(async tx => {
+      const current = await tx.task.findFirst({ where: { id: taskId, projectId } });
+      if (!current) throw new ForbiddenException('Task access denied');
+      const changes: string[] = [];
+      if (dto.title !== undefined && dto.title !== current.title) changes.push('title');
+      if (dto.status !== undefined && dto.status !== current.status) changes.push(`status ${current.status} → ${dto.status}`);
+      if (dto.priority !== undefined && dto.priority !== current.priority) changes.push(`priority ${current.priority} → ${dto.priority}`);
+      if (!changes.length) return current;
+      const updated = await tx.task.update({ where: { id: taskId }, data: dto });
+      await recordActivity(tx, { workspaceId: project.workspaceId, projectId, taskId, actorId: req.user.sub, kind: 'TASK_UPDATED', summary: `Updated task “${updated.title.slice(0, 200)}” (${changes.join(', ')})` });
+      return updated;
+    });
   }
 }

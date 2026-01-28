@@ -24,7 +24,7 @@ Set `JWT_SECRET` to a long random value in `.env.local`. Prisma uses pooled `DAT
 - `GET/POST /projects/:id/tasks`
 - `PATCH /projects/:projectId/tasks/:taskId`
 
-Workspace scoped requests verify membership. Additional roles, invites, sprints, comments, notifications, analytics, realtime events, and GitHub integration are planned in `docs/ARCHITECTURE.md`.
+Workspace scoped requests verify membership. Roles, invitations, sprint planning, task comments, activity logs, and mention notifications are implemented. See `docs/COLLABORATION.md` for the collaboration API and test commands. Analytics, realtime delivery, and GitHub integration remain planned in `docs/ARCHITECTURE.md`.
 
 Run `npm run typecheck` for TypeScript validation and `npm test` with the API running for the Neon integration smoke test. ESLint and Jest are not configured yet.
 
