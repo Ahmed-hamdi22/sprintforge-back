@@ -29,3 +29,5 @@ Workspace scoped requests verify membership. Roles, invitations, sprint planning
 Run `npm run typecheck` for TypeScript validation and `npm test` with the API running for the Neon integration smoke test. ESLint and Jest are not configured yet.
 
 See `docs/GIT_WORKFLOW.md` for branch, commit, PR, and date conventions.
+
+Tasks support descriptions, teammate assignment, due dates, priority, revision checks, and persisted Kanban ordering. See `docs/TASK_WORKFLOWS.md` for the move API, concurrency rules, and tests.

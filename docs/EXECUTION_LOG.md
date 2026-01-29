@@ -1,5 +1,13 @@
 # Actual execution log
 
+## November 3, 2026 — Kanban and task workflows
+
+Actual implementation and validation occurred November 3, 2026 (Africa/Cairo). The user approved January 29 metadata for seven meaningful commits combined: backend 09:00 ordering/revision schema, 10:00 advanced task API, 11:15 atomic move API, 12:30 integration coverage; frontend 14:00 details/filters, 15:30 accessible board, 17:00 browser coverage/documentation. These historical timestamps are distinct from actual development dates. Existing history and branches were preserved; full reference bundles and the baseline schema were saved outside both repositories.
+
+Added additive position/revision fields, task description/assignee/due-date editing, transactional audit, project-serialized board moves, stale revision rejection, and completed-sprint protection. Existing task endpoints remain available. Planning/rollover changes increment revisions. See TASK_WORKFLOWS.md for compatibility and authorization details.
+
+The isolated migration initially could not reach the direct database endpoint. Backed up its ignored environment file and refreshed only the three test-branch Neon variables; production configuration was preserved. The isolated migration, backend build/type check, task-field/ordering/concurrency/authorization integration tests, and focused pointer/keyboard browser tests passed. A tool-runtime restart stopped local servers and invalidated one validation capture; final release evidence is captured separately after restarting them. No production migration or merge occurs before validation and CI pass.
+
 ## November 2, 2026 — invitations
 
 Actual implementation and validation took place on November 2, 2026. January 26, 2026 author/committer dates are deliberately selected historical metadata, not development dates.
@@ -37,3 +45,6 @@ Added comments, member-only mentions, in-app notifications, stable cursor pagina
 Validation found a remote comment transaction exceeding Prisma's default five-second limit; comment transactions now use a bounded 15-second timeout. Intermittent Neon connection failures interrupted subsequent attempts. The smoke harness now reports the original failure before cleanup errors, attempts each cleanup independently, bounds HTTP requests, and awaits browser subprocesses without blocking its event loop. Interrupted synthetic fixtures were removed only from the verified isolated branch. Final test and CI results are reported with the release.
 
 Final local verification on November 3 passed: both production builds and TypeScript checks; protected frontend HTTP routes; collaboration authorization, mentions, notification ownership/read state, pagination, revoked membership, transactional audit, and cross-workspace/project isolation; all six real/mocked browser tests (`6 passed (1.4m)`); sprint lifecycle/concurrency/rollover regression; frontend-cookie-proxy authentication/invitations/roles and Neon persistence. The full fixture runner exited 0 after cleanup. Shared Prisma settings now bound all interactive transactions to 15 seconds, including sprint activity writes. Browser assertions allow remote results up to 15 seconds. PR CI, production migration, and fast-forward merge remain gated on successful remote checks.
+
+Release validation note: local backend workflow tests and focused browser tests passed, but a complete local rerun remained interrupted by Neon connection/transaction timeouts. The latest complete browser attempt passed 7/8 tests; the live drag test was corrected to wait for pickup and disable animated test scrolling. Paired frontend CI now validates all eight browser tests against the exact backend commit and disposable PostgreSQL before merge. No local all-pass result is claimed. Actual work remains November 3.
+
