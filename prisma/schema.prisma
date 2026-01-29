@@ -82,6 +82,8 @@ model Task {
   status      TaskStatus @default(TODO)
   priority    Priority   @default(MEDIUM)
   storyPoints Int        @default(0)
+  position    Int        @default(0)
+  revision    Int        @default(0)
   sprintId    String?
   sprint      Sprint?    @relation(fields: [sprintId], references: [id], onDelete: SetNull)
   assigneeId  String?
@@ -94,6 +96,7 @@ model Task {
   activity    ActivityLog[]
   notifications Notification[]
   @@index([projectId, sprintId])
+  @@index([projectId, status, position])
 }
 
 model Sprint {
