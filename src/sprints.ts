@@ -55,7 +55,7 @@ export class SprintsController {
         if (await tx.sprint.findFirst({ where: { projectId, status: 'ACTIVE' } })) throw new ConflictException('This project already has an active sprint');
       } else {
         if (sprint.status !== 'ACTIVE') throw new ConflictException('Only an active sprint can complete');
-        await tx.task.updateMany({ where: { projectId, sprintId, status: { not: 'DONE' } }, data: { sprintId: null } });
+        await tx.task.updateMany({ where: { projectId, sprintId, status: { not: 'DONE' } }, data: { sprintId: null, revision: { increment: 1 } } });
       }
       const updated = await tx.sprint.update({ where: { id: sprintId }, data: { status: dto.status, completedAt: dto.status === 'COMPLETED' ? new Date() : null } });
       await recordActivity(tx, { workspaceId: project.workspaceId, projectId, actorId: req.user.sub, kind: dto.status === 'ACTIVE' ? 'SPRINT_STARTED' : 'SPRINT_COMPLETED', summary: `${dto.status === 'ACTIVE' ? 'Started' : 'Completed'} sprint “${sprint.name}”${dto.status === 'COMPLETED' ? '; unfinished tasks returned to backlog' : ''}` });
@@ -79,7 +79,7 @@ export class SprintsController {
         if (!target) throw new BadRequestException('Choose a planned or active sprint in this project');
       }
       if ((dto.sprintId === undefined || dto.sprintId === task.sprintId) && (dto.storyPoints === undefined || dto.storyPoints === task.storyPoints)) return task;
-      const updated = await tx.task.update({ where: { id: taskId }, data: { sprintId: dto.sprintId, storyPoints: dto.storyPoints } });
+      const updated = await tx.task.update({ where: { id: taskId }, data: { sprintId: dto.sprintId, storyPoints: dto.storyPoints, revision: { increment: 1 } } });
       await recordActivity(tx, { workspaceId: project.workspaceId, projectId, taskId, actorId: req.user.sub, kind: 'TASK_PLANNED', summary: `Updated plan for “${task.title.slice(0, 200)}” (${updated.storyPoints} points; ${updated.sprintId ? 'assigned to sprint' : 'backlog'})` });
       return updated;
     });

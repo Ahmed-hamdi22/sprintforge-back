@@ -1,9 +1,8 @@
-import { Body, Controller, ForbiddenException, Get, Injectable, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
-import { IsEnum, IsOptional, IsString, MinLength } from 'class-validator';
-import { Priority, TaskStatus } from '@prisma/client';
+import { Body, Controller, ForbiddenException, Get, Injectable, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { IsOptional, IsString, MinLength } from 'class-validator';
 import { AuthGuard } from './auth';
 import { PrismaService } from './prisma.service';
-import { recordActivity } from './activity-record';
+export { ProjectsController } from './tasks';
 
 class CreateWorkspaceDto { @IsString() @MinLength(2) name!: string; }
 class CreateProjectDto {
@@ -11,17 +10,6 @@ class CreateProjectDto {
   @IsString() @MinLength(2) key!: string;
   @IsOptional() @IsString() description?: string;
 }
-class CreateTaskDto {
-  @IsString() @MinLength(2) title!: string;
-  @IsOptional() @IsString() description?: string;
-  @IsOptional() @IsEnum(Priority) priority?: Priority;
-}
-class UpdateTaskDto {
-  @IsOptional() @IsString() @MinLength(2) title?: string;
-  @IsOptional() @IsEnum(TaskStatus) status?: TaskStatus;
-  @IsOptional() @IsEnum(Priority) priority?: Priority;
-}
-
 @Injectable()
 export class AccessService {
   constructor(private readonly prisma: PrismaService) {}
@@ -71,41 +59,5 @@ export class WorkspacesController {
   async createProject(@Req() req: { user: { sub: string } }, @Param('id') id: string, @Body() dto: CreateProjectDto) {
     await this.access.workspaceWriter(req.user.sub, id);
     return this.prisma.project.create({ data: { workspaceId: id, name: dto.name.trim(), key: dto.key.toUpperCase().trim(), description: dto.description } });
-  }
-}
-
-@Controller('projects')
-@UseGuards(AuthGuard)
-export class ProjectsController {
-  constructor(private readonly prisma: PrismaService, private readonly access: AccessService) {}
-  @Get(':id/tasks')
-  async tasks(@Req() req: { user: { sub: string } }, @Param('id') id: string) {
-    await this.access.project(req.user.sub, id);
-    return this.prisma.task.findMany({ where: { projectId: id }, orderBy: { createdAt: 'desc' } });
-  }
-  @Post(':id/tasks')
-  async createTask(@Req() req: { user: { sub: string } }, @Param('id') id: string, @Body() dto: CreateTaskDto) {
-    const project = await this.access.project(req.user.sub, id);
-    return this.prisma.$transaction(async tx => {
-      const task = await tx.task.create({ data: { projectId: id, title: dto.title.trim(), description: dto.description, priority: dto.priority } });
-      await recordActivity(tx, { workspaceId: project.workspaceId, projectId: id, taskId: task.id, actorId: req.user.sub, kind: 'TASK_CREATED', summary: `Created task “${task.title.slice(0, 200)}”` });
-      return task;
-    });
-  }
-  @Patch(':projectId/tasks/:taskId')
-  async updateTask(@Req() req: { user: { sub: string } }, @Param('projectId') projectId: string, @Param('taskId') taskId: string, @Body() dto: UpdateTaskDto) {
-    const project = await this.access.project(req.user.sub, projectId);
-    return this.prisma.$transaction(async tx => {
-      const current = await tx.task.findFirst({ where: { id: taskId, projectId } });
-      if (!current) throw new ForbiddenException('Task access denied');
-      const changes: string[] = [];
-      if (dto.title !== undefined && dto.title !== current.title) changes.push('title');
-      if (dto.status !== undefined && dto.status !== current.status) changes.push(`status ${current.status} → ${dto.status}`);
-      if (dto.priority !== undefined && dto.priority !== current.priority) changes.push(`priority ${current.priority} → ${dto.priority}`);
-      if (!changes.length) return current;
-      const updated = await tx.task.update({ where: { id: taskId }, data: dto });
-      await recordActivity(tx, { workspaceId: project.workspaceId, projectId, taskId, actorId: req.user.sub, kind: 'TASK_UPDATED', summary: `Updated task “${updated.title.slice(0, 200)}” (${changes.join(', ')})` });
-      return updated;
-    });
   }
 }
