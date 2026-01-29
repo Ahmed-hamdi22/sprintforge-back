@@ -2,7 +2,9 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { AuthController, AuthGuard } from './auth';
-import { AccessService, ProjectsController, WorkspacesController } from './workspaces';
+import { AccessService, WorkspacesController } from './workspaces';
+import { ProjectsController } from './tasks';
+import { BoardController } from './board';
 import { PrismaService } from './prisma.service';
 import { InvitationsController, WorkspaceInvitationsController } from './invitations';
 import { SprintsController } from './sprints';
@@ -14,7 +16,7 @@ import { ActivityController, NotificationsController } from './feeds';
     ConfigModule.forRoot({ isGlobal: true, envFilePath: ['.env.local', '.env'] }),
     JwtModule.registerAsync({ inject: [ConfigService], useFactory: (config: ConfigService) => ({ secret: config.getOrThrow<string>('JWT_SECRET'), signOptions: { expiresIn: '15m' } }) }),
   ],
-  controllers: [AuthController, WorkspacesController, ProjectsController, WorkspaceInvitationsController, InvitationsController, SprintsController, CommentsController, ActivityController, NotificationsController],
+  controllers: [AuthController, WorkspacesController, ProjectsController, WorkspaceInvitationsController, InvitationsController, SprintsController, CommentsController, ActivityController, NotificationsController, BoardController],
   providers: [PrismaService, AuthGuard, AccessService],
 })
 export class AppModule {}
