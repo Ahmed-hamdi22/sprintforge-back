@@ -58,3 +58,11 @@ User correction: repositories keep independent CI; no cross-repository checkout 
 
 Actual validation and publication of this follow-up occurred November 4, 2026 (Africa/Cairo). The user approved January 28, 2026 at 19:00 +02:00 for author/committer metadata only. CI's npm 10.9.9 rejected the previous lockfile because a nested webpack peer entry was missing. Regenerated the lockfile with npm 10.9.9; the same version's `ci --dry-run --ignore-scripts --no-audit` exited 0 and reported `added 1 package in 3s`. No application dependency declarations or existing commits were changed. Independent CI remains the merge gate; local cross-repository live-suite limitations above still apply.
 
+## Socket.IO notifications — actual execution November 4, 2026
+
+The Kanban PRs and frontend keyboard regression merged by fast-forward; production migration and final main CI passed. Existing histories and branches were preserved in reference bundles under the workspace backups directory before this milestone.
+
+The user approved January 30, 2026 (Africa/Cairo) metadata slots across both repositories: 10:00 socket tickets, 11:00 gateway, 12:00 notification delivery, 13:00 backend authorization/integration tests, 14:00 frontend connection/reconnect, 15:00 inbox integration, 16:00 browser tests, 17:00 deployment documentation. Together with the existing 09:00 frontend regression commit, the target is nine meaningful commits combined. These are custom metadata dates, not actual development dates. Existing commits are final; no rewriting or force-pushing.
+
+Added short-lived, purpose-specific connection tickets derived from the existing session signing key. A ticket cannot authorize REST, expires for handshake within 60 seconds, and never extends the original session. Local lint, typecheck, production build and two ticket security tests passed. No schema or production environment changes are needed for this step.
+

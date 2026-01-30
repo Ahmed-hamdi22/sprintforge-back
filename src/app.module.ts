@@ -10,13 +10,14 @@ import { InvitationsController, WorkspaceInvitationsController } from './invitat
 import { SprintsController } from './sprints';
 import { CommentsController } from './comments';
 import { ActivityController, NotificationsController } from './feeds';
+import { NotificationConnectionController, NotificationTickets } from './notification-tickets';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, envFilePath: ['.env.local', '.env'] }),
     JwtModule.registerAsync({ inject: [ConfigService], useFactory: (config: ConfigService) => ({ secret: config.getOrThrow<string>('JWT_SECRET'), signOptions: { expiresIn: '15m' } }) }),
   ],
-  controllers: [AuthController, WorkspacesController, ProjectsController, WorkspaceInvitationsController, InvitationsController, SprintsController, CommentsController, ActivityController, NotificationsController, BoardController],
-  providers: [PrismaService, AuthGuard, AccessService],
+  controllers: [AuthController, WorkspacesController, ProjectsController, WorkspaceInvitationsController, InvitationsController, SprintsController, CommentsController, ActivityController, NotificationsController, BoardController, NotificationConnectionController],
+  providers: [PrismaService, AuthGuard, AccessService, NotificationTickets],
 })
 export class AppModule {}
