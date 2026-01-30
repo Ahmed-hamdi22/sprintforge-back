@@ -11,6 +11,8 @@ import { SprintsController } from './sprints';
 import { CommentsController } from './comments';
 import { ActivityController, NotificationsController } from './feeds';
 import { NotificationConnectionController, NotificationTickets } from './notification-tickets';
+import { NotificationEvents } from './notification-events';
+import { NotificationsGateway } from './notifications.gateway';
 
 @Module({
   imports: [
@@ -18,6 +20,6 @@ import { NotificationConnectionController, NotificationTickets } from './notific
     JwtModule.registerAsync({ inject: [ConfigService], useFactory: (config: ConfigService) => ({ secret: config.getOrThrow<string>('JWT_SECRET'), signOptions: { expiresIn: '15m' } }) }),
   ],
   controllers: [AuthController, WorkspacesController, ProjectsController, WorkspaceInvitationsController, InvitationsController, SprintsController, CommentsController, ActivityController, NotificationsController, BoardController, NotificationConnectionController],
-  providers: [PrismaService, AuthGuard, AccessService, NotificationTickets],
+  providers: [PrismaService, AuthGuard, AccessService, NotificationTickets, NotificationEvents, NotificationsGateway],
 })
 export class AppModule {}
