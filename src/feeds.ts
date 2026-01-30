@@ -5,6 +5,7 @@ import { AuthGuard } from './auth';
 import { AccessService } from './workspaces';
 import { PrismaService } from './prisma.service';
 import { PageQuery, before, page } from './pagination';
+import { NotificationEvents } from './notification-events';
 
 class NotificationQuery extends PageQuery { @IsOptional() @IsIn(['true', 'false']) unread?: string; }
 class ReadNotificationDto { @IsBoolean() read!: boolean; }
@@ -26,7 +27,7 @@ export class ActivityController {
 @Controller('notifications')
 @UseGuards(AuthGuard)
 export class NotificationsController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly events: NotificationEvents) {}
   private visible(userId: string): Prisma.NotificationWhereInput {
     return { recipientId: userId, workspace: { memberships: { some: { userId } } } };
   }
@@ -44,12 +45,14 @@ export class NotificationsController {
   @Patch('read-all')
   async readAll(@Req() req: { user: { sub: string } }) {
     const result = await this.prisma.notification.updateMany({ where: { ...this.visible(req.user.sub), readAt: null }, data: { readAt: new Date() } });
+    if (result.count) this.events.userChanged(req.user.sub);
     return { updated: result.count };
   }
   @Patch(':notificationId/read')
   async read(@Req() req: { user: { sub: string } }, @Param('notificationId') id: string, @Body() dto: ReadNotificationDto) {
     const result = await this.prisma.notification.updateMany({ where: { ...this.visible(req.user.sub), id }, data: { readAt: dto.read ? new Date() : null } });
     if (!result.count) throw new NotFoundException('Notification not found');
+    this.events.userChanged(req.user.sub);
     return { updated: true };
   }
 }

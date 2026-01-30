@@ -6,6 +6,7 @@ import { AccessService } from './workspaces';
 import { PrismaService } from './prisma.service';
 import { PageQuery, before, page } from './pagination';
 import { recordActivity } from './activity-record';
+import { NotificationEvents } from './notification-events';
 
 class CommentDto {
   @IsString() @MinLength(1) @MaxLength(5000) @Matches(/\S/) body!: string;
@@ -17,7 +18,7 @@ const commentInclude = { author: { select: { id: true, name: true } }, mentions:
 @Controller('projects/:projectId/tasks/:taskId/comments')
 @UseGuards(AuthGuard)
 export class CommentsController {
-  constructor(private readonly prisma: PrismaService, private readonly access: AccessService) {}
+  constructor(private readonly prisma: PrismaService, private readonly access: AccessService, private readonly events: NotificationEvents) {}
   private async scope(userId: string, projectId: string, taskId: string) {
     const project = await this.access.project(userId, projectId);
     const task = await this.prisma.task.findFirst({ where: { id: taskId, projectId } });
@@ -53,11 +54,13 @@ export class CommentsController {
       await recordActivity(tx, { workspaceId: project.workspaceId, projectId, taskId, actorId: req.user.sub, kind: 'COMMENT_CREATED', summary: `Added a comment on “${task.title.slice(0, 200)}”` });
       return created;
     });
+    await this.events.workspaceChanged(project.workspaceId, ids.filter(id => id !== req.user.sub));
     return this.permissions(comment, req.user.sub, membership.role);
   }
   @Patch(':commentId')
   async update(@Req() req: { user: { sub: string } }, @Param('projectId') projectId: string, @Param('taskId') taskId: string, @Param('commentId') commentId: string, @Body() dto: CommentDto) {
     const { project, task, membership } = await this.scope(req.user.sub, projectId, taskId);
+    let affected: string[] = [];
     const comment = await this.prisma.$transaction(async tx => {
       await tx.$queryRaw`SELECT id FROM "Comment" WHERE id = ${commentId} FOR UPDATE`;
       const current = await tx.comment.findFirst({ where: { id: commentId, taskId }, include: { mentions: true } });
@@ -66,6 +69,7 @@ export class CommentsController {
       await this.validateMentions(tx, project.workspaceId, ids);
       const changed = current.body !== dto.body.trim() || ids.length !== current.mentions.length || ids.some(id => !current.mentions.some(mention => mention.userId === id));
       if (!changed) return tx.comment.findUniqueOrThrow({ where: { id: commentId }, include: commentInclude });
+      affected = [...ids, ...current.mentions.map(mention => mention.userId)].filter(id => id !== req.user.sub);
       const added = ids.filter(id => id !== req.user.sub && !current.mentions.some(mention => mention.userId === id));
       await tx.commentMention.deleteMany({ where: { commentId } });
       await tx.notification.deleteMany({ where: { commentId, recipientId: { notIn: ids } } });
@@ -74,18 +78,23 @@ export class CommentsController {
       await recordActivity(tx, { workspaceId: project.workspaceId, projectId, taskId, actorId: req.user.sub, kind: 'COMMENT_UPDATED', summary: `Edited a comment on “${task.title.slice(0, 200)}”` });
       return updated;
     });
+    await this.events.workspaceChanged(project.workspaceId, affected);
     return this.permissions(comment, req.user.sub, membership.role);
   }
   @Delete(':commentId')
   async remove(@Req() req: { user: { sub: string } }, @Param('projectId') projectId: string, @Param('taskId') taskId: string, @Param('commentId') commentId: string) {
     const { project, task, membership } = await this.scope(req.user.sub, projectId, taskId);
-    return this.prisma.$transaction(async tx => {
+    let recipients: string[] = [];
+    const result = await this.prisma.$transaction(async tx => {
       await tx.$queryRaw`SELECT id FROM "Comment" WHERE id = ${commentId} FOR UPDATE`;
       const comment = await tx.comment.findFirst({ where: { id: commentId, taskId } });
       if (!comment || (comment.authorId !== req.user.sub && membership.role === 'MEMBER')) throw new ForbiddenException('Comment deletion denied');
+      recipients = (await tx.notification.findMany({ where: { commentId }, select: { recipientId: true } })).map(item => item.recipientId);
       await tx.comment.delete({ where: { id: commentId } });
       await recordActivity(tx, { workspaceId: project.workspaceId, projectId, taskId, actorId: req.user.sub, kind: 'COMMENT_DELETED', summary: `Deleted a comment on “${task.title.slice(0, 200)}”` });
       return { deleted: true };
     });
+    await this.events.workspaceChanged(project.workspaceId, recipients);
+    return result;
   }
 }
