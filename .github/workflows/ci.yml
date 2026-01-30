@@ -38,6 +38,7 @@ jobs:
       - run: npm run db:generate
       - run: npm run typecheck
       - run: npm run build
+      - run: npm run test:realtime
       - run: npm run db:migrate
       - name: Test API authorization and persistence
         run: |

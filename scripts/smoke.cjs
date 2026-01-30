@@ -69,6 +69,7 @@ async function main() {
     console.log('PASS authentication, task setup, invitation acceptance, and team membership; testing collaboration');
     await require('./collaboration-flow.cjs')({ request, prisma, token, memberToken: other.accessToken, userId, memberId: otherUserId, projectId: project.id, workspaceId, taskId: task.id });
     await require('./task-workflow-flow.cjs')({ request, prisma, token, memberToken: other.accessToken, memberId: otherUserId, projectId: project.id, workspaceId });
+    await require('./realtime-flow.cjs')({ request, prisma, token, memberToken: other.accessToken, userId, memberId: otherUserId, projectId: project.id, workspaceId });
     if (process.env.FRONTEND_E2E_ROOT) {
       const path = require('node:path');
       await new Promise((resolve, reject) => {

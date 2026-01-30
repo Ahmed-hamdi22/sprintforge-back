@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 const { JwtService } = require('@nestjs/jwt');
 const { ConfigService } = require('@nestjs/config');
 const { NotificationTickets } = require('../dist/notification-tickets');
-const jwt = new JwtService({ secret: 'test-only-session-signing-key' });
-const tickets = new NotificationTickets(jwt, new ConfigService({ JWT_SECRET: 'test-only-session-signing-key' }));
+const jwt = new JwtService({ secret: 'test-only-session-signing-key', signOptions: { expiresIn: '15m' } });
+const tickets = new NotificationTickets(new ConfigService({ JWT_SECRET: 'test-only-session-signing-key' }));
 
 test('socket tickets are short-lived and cannot authorize REST sessions', async () => {
   const exp = Math.floor(Date.now() / 1000) + 900;

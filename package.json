@@ -11,6 +11,7 @@
     "db:generate": "prisma generate",
     "db:migrate": "node scripts/migrate.cjs",
     "test:smoke": "node scripts/smoke.cjs",
+    "test:realtime": "node --test scripts/notification-tickets.test.cjs scripts/notifications-gateway.test.cjs scripts/notification-delivery.test.cjs",
     "lint": "eslint src scripts *.ts *.mjs --no-error-on-unmatched-pattern"
   },
   "dependencies": {

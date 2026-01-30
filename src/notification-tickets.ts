@@ -9,16 +9,20 @@ type TicketClaims = { sub: string; sessionExpiresAt: number; exp: number };
 @Injectable()
 export class NotificationTickets {
   private readonly secret: string;
-  constructor(private readonly jwt: JwtService, config: ConfigService) {
+  private readonly jwt: JwtService;
+  constructor(config: ConfigService) {
     // Domain-separated signing prevents a socket ticket from authorizing REST.
     this.secret = createHmac('sha256', config.getOrThrow<string>('JWT_SECRET')).update('sprintforge:notification-ticket:v1').digest('hex');
+    // Do not inherit JwtModule's session expiresIn defaults: ticket expiry is
+    // explicitly bounded by the original session, not a new session lifetime.
+    this.jwt = new JwtService({ secret: this.secret });
   }
 
   async issue(session: { sub: string; exp?: number }) {
     const now = Math.floor(Date.now() / 1000);
     if (!session.sub || !Number.isInteger(session.exp) || session.exp! <= now) throw new UnauthorizedException();
     const exp = Math.min(now + 60, session.exp!);
-    const ticket = await this.jwt.signAsync({ sub: session.sub, exp, sessionExpiresAt: session.exp! * 1000 }, { secret: this.secret, audience: 'notifications', issuer: 'sprintforge', algorithm: 'HS256' });
+    const ticket = await this.jwt.signAsync({ sub: session.sub, exp, sessionExpiresAt: session.exp! * 1000 }, { audience: 'notifications', issuer: 'sprintforge', algorithm: 'HS256' });
     return { ticket, expiresAt: exp * 1000 };
   }
 
