@@ -24,9 +24,9 @@ Set `JWT_SECRET` to a long random value in `.env.local`. Prisma uses pooled `DAT
 - `GET/POST /projects/:id/tasks`
 - `PATCH /projects/:projectId/tasks/:taskId`
 
-Workspace scoped requests verify membership. Roles, invitations, sprint planning, task comments, activity logs, and mention notifications are implemented. See `docs/COLLABORATION.md` for the collaboration API and test commands. Analytics, realtime delivery, and GitHub integration remain planned in `docs/ARCHITECTURE.md`.
+Workspace scoped requests verify membership. Roles, invitations, sprint planning, task comments, activity logs, mention notifications, and authenticated Socket.IO updates are implemented. See `docs/COLLABORATION.md` for collaboration APIs and [realtime transport setup](docs/REALTIME.md) for connection tickets, post-commit delivery, authorization and the single-process hosting requirement. Analytics and GitHub integration remain planned in `docs/ARCHITECTURE.md`.
 
-Run `npm run typecheck` for TypeScript validation and `npm test` with the API running for the Neon integration smoke test. ESLint and Jest are not configured yet.
+Run `npm run build`, `npm run typecheck`, and `npm run lint` before opening a PR. After building, `npm run test:realtime` runs Node-based transport/security tests. Run `npm test` with the API and an isolated test database for the full integration suite. Independent CI provides disposable PostgreSQL and needs no frontend checkout or cross-repository token.
 
 See `docs/GIT_WORKFLOW.md` for branch, commit, PR, and date conventions.
 

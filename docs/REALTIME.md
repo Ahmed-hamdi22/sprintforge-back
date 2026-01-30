@@ -23,3 +23,7 @@ Hints are best effort, not a durable event stream or exactly-once delivery. Pers
 ## Validation
 
 After `npm run build`, `npm run test:realtime` exercises real authenticated handshakes with an isolated in-memory data fixture, recipient/origin/session boundaries, post-commit delivery and denied writes. `npm test` includes the existing full API suite and new real database/socket flow using CI's disposable PostgreSQL. `node scripts/realtime-smoke.cjs` runs the focused database/socket flow using explicitly supplied isolated test environment variables. Never run fixture tests against production.
+
+The frontend has its own Socket.IO and HTTP fixtures, independent builds/type/lint checks, and browser coverage. Running the backend smoke runner with `FRONTEND_URL` and `FRONTEND_E2E_ROOT` also validates the HTTP-only-cookie proxy and live multi-account browsers locally against an isolated database. This does not add any cross-repository checkout or credential requirement to GitHub Actions.
+
+Protocol decisions follow the official [NestJS gateway guidance](https://docs.nestjs.com/websockets/gateways), [Socket.IO authentication middleware](https://socket.io/docs/v4/middlewares/) and [delivery guarantees](https://socket.io/docs/v4/delivery-guarantees/). Reconcile persisted state explicitly because disconnected server-to-client hints are not replayed by default.
