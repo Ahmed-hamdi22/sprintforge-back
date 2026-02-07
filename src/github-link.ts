@@ -18,6 +18,7 @@ export class GitHubLinks {
     const project = await this.access.project(userId, projectId);
     await this.access.workspaceWriter(userId, project.workspaceId);
     if (fullName.includes('..') || fullName.split('/').some(part => part.startsWith('.') || part.endsWith('.'))) throw new BadRequestException('Invalid repository name');
+    fullName = fullName.toLowerCase();
     const secret = this.crypto.generate();
     try {
       const linked = await this.prisma.gitHubRepository.create({ data: { projectId, fullName, secretCiphertext: this.crypto.encrypt(secret) }, select: { projectId: true, fullName: true, createdAt: true } });

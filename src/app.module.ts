@@ -15,13 +15,14 @@ import { NotificationEvents } from './notification-events';
 import { NotificationsGateway } from './notifications.gateway';
 import { GitHubCrypto } from './github-crypto';
 import { GitHubLinks, GitHubLinksController } from './github-link';
+import { GitHubWebhookController } from './github-webhook';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, envFilePath: ['.env.local', '.env'] }),
     JwtModule.registerAsync({ inject: [ConfigService], useFactory: (config: ConfigService) => ({ secret: config.getOrThrow<string>('JWT_SECRET'), signOptions: { expiresIn: '15m' } }) }),
   ],
-  controllers: [AuthController, WorkspacesController, ProjectsController, WorkspaceInvitationsController, InvitationsController, SprintsController, CommentsController, ActivityController, NotificationsController, BoardController, NotificationConnectionController, GitHubLinksController],
+  controllers: [AuthController, WorkspacesController, ProjectsController, WorkspaceInvitationsController, InvitationsController, SprintsController, CommentsController, ActivityController, NotificationsController, BoardController, NotificationConnectionController, GitHubLinksController, GitHubWebhookController],
   providers: [PrismaService, AuthGuard, AccessService, NotificationTickets, NotificationEvents, NotificationsGateway, GitHubCrypto, GitHubLinks],
 })
 export class AppModule {}
