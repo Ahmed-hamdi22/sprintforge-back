@@ -1,4 +1,5 @@
-import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Header, Injectable, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Header, Injectable, Param, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { Response } from 'express';
 import { IsString, Matches } from 'class-validator';
 import { Prisma } from '@prisma/client';
 import { AuthGuard } from './auth';
@@ -41,9 +42,10 @@ export class GitHubLinks {
 export class GitHubLinksController {
   constructor(private readonly prisma: PrismaService, private readonly access: AccessService, private readonly links: GitHubLinks) {}
   @Get()
-  async get(@Req() req: { user: { sub: string } }, @Param('projectId') projectId: string) {
+  async get(@Req() req: { user: { sub: string } }, @Param('projectId') projectId: string, @Res() res: Response) {
     await this.access.project(req.user.sub, projectId);
-    return this.prisma.gitHubRepository.findUnique({ where: { projectId }, select: { projectId: true, fullName: true, createdAt: true } });
+    const linked = await this.prisma.gitHubRepository.findUnique({ where: { projectId }, select: { projectId: true, fullName: true, createdAt: true } });
+    res.status(200).json(linked);
   }
   @Post()
   @Header('Cache-Control', 'no-store')
