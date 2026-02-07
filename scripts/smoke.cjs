@@ -10,6 +10,7 @@ const email = `smoke-${randomUUID()}@example.invalid`;
 const otherEmail = `smoke-${randomUUID()}@example.invalid`;
 let userId;
 let otherUserId;
+let githubOutsiderId;
 let workspaceId;
 
 async function request(path, method, body, token, expected = 200) {
@@ -70,6 +71,9 @@ async function main() {
     await require('./collaboration-flow.cjs')({ request, prisma, token, memberToken: other.accessToken, userId, memberId: otherUserId, projectId: project.id, workspaceId, taskId: task.id });
     await require('./task-workflow-flow.cjs')({ request, prisma, token, memberToken: other.accessToken, memberId: otherUserId, projectId: project.id, workspaceId });
     await require('./realtime-flow.cjs')({ request, prisma, token, memberToken: other.accessToken, userId, memberId: otherUserId, projectId: project.id, workspaceId });
+    const githubOutsider = await request('/auth/register', 'POST', { email: `github-${randomUUID()}@example.invalid`, name: 'GitHub Outsider', password: 'safe-test-password' }, undefined, 201);
+    githubOutsiderId = githubOutsider.user.id;
+    await require('./github-flow.cjs')({ request, prisma, token, memberToken: other.accessToken, otherToken: githubOutsider.accessToken, projectId: project.id });
     if (process.env.FRONTEND_E2E_ROOT) {
       const path = require('node:path');
       await new Promise((resolve, reject) => {
@@ -104,6 +108,7 @@ async function main() {
     if (workspaceId) await clean(`workspace ${workspaceId}`, () => prisma.workspace.delete({ where: { id: workspaceId } }));
     if (userId) await clean(`user ${userId}`, () => prisma.user.delete({ where: { id: userId } }));
     if (otherUserId) await clean(`user ${otherUserId}`, () => prisma.user.delete({ where: { id: otherUserId } }));
+    if (githubOutsiderId) await clean(`user ${githubOutsiderId}`, () => prisma.user.delete({ where: { id: githubOutsiderId } }));
     await prisma.$disconnect();
     if (failures.length) throw new AggregateError(failures, 'Smoke fixture cleanup failed');
   }
