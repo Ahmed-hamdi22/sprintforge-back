@@ -70,8 +70,33 @@ model Project {
   tasks       Task[]
   sprints     Sprint[]
   activity    ActivityLog[]
+  githubRepository GitHubRepository?
   createdAt   DateTime  @default(now())
   @@unique([workspaceId, key])
+}
+
+model GitHubRepository {
+  projectId        String @id
+  fullName         String @unique
+  secretCiphertext String @db.Text
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  project          Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  events           GitHubEvent[]
+}
+
+model GitHubEvent {
+  id         String @id @default(cuid())
+  projectId  String
+  deliveryId String @unique
+  kind       String
+  action     String
+  title      String @db.Text
+  url        String
+  createdAt  DateTime @default(now())
+  repository GitHubRepository @relation(fields: [projectId], references: [projectId], onDelete: Cascade)
+
+  @@index([projectId, createdAt, id])
 }
 
 model Task {
