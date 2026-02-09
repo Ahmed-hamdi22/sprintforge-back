@@ -1,0 +1,37 @@
+import { Controller, Get, Param, Query, Req, UseGuards, BadRequestException } from '@nestjs/common';
+import { AuthGuard } from './auth';
+import { AccessService } from './workspaces';
+import { PrismaService } from './prisma.service';
+
+const statuses = ['TODO', 'IN_PROGRESS', 'DONE'] as const;
+const priorities = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] as const;
+type Window = '7d' | '30d' | '90d';
+
+function windowStart(value: string | undefined) {
+  if (value !== undefined && !['7d', '30d', '90d'].includes(value)) throw new BadRequestException('Invalid reporting window');
+  const window = (value || '30d') as Window;
+  return { window, start: new Date(Date.now() - ({ '7d': 7, '30d': 30, '90d': 90 }[window]) * 86400000) };
+}
+
+@Controller('projects/:projectId/analytics')
+@UseGuards(AuthGuard)
+export class AnalyticsController {
+  constructor(private readonly prisma: PrismaService, private readonly access: AccessService) {}
+
+  @Get()
+  async overview(@Req() req: { user: { sub: string } }, @Param('projectId') projectId: string, @Query('window') period?: string) {
+    await this.access.project(req.user.sub, projectId);
+    const { window, start } = windowStart(period);
+    const [statusGroups, priorityGroups, created, recentlyUpdatedDone, overdue] = await Promise.all([
+      this.prisma.task.groupBy({ by: ['status'], where: { projectId }, _count: { _all: true }, _sum: { storyPoints: true } }),
+      this.prisma.task.groupBy({ by: ['priority'], where: { projectId }, _count: { _all: true } }),
+      this.prisma.task.count({ where: { projectId, createdAt: { gte: start } } }),
+      this.prisma.task.count({ where: { projectId, status: 'DONE', updatedAt: { gte: start } } }),
+      this.prisma.task.count({ where: { projectId, status: { not: 'DONE' }, dueAt: { lt: new Date() } } }),
+    ]);
+    const status = Object.fromEntries(statuses.map(key => [key, statusGroups.find(item => item.status === key)?._count._all || 0]));
+    const priority = Object.fromEntries(priorities.map(key => [key, priorityGroups.find(item => item.priority === key)?._count._all || 0]));
+    return { projectId, window, generatedAt: new Date().toISOString(), total: statusGroups.reduce((sum, item) => sum + item._count._all, 0), status, priority, points: Object.fromEntries(statuses.map(key => [key, statusGroups.find(item => item.status === key)?._sum.storyPoints || 0])), created, recentlyUpdatedDone, overdue };
+  }
+
+}
