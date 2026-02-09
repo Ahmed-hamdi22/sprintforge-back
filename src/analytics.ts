@@ -1,4 +1,5 @@
-import { Controller, Get, Param, Query, Req, UseGuards, BadRequestException } from '@nestjs/common';
+import { Controller, Get, Param, Query, Req, UseGuards, BadRequestException, Res } from '@nestjs/common';
+import { Response } from 'express';
 import { AuthGuard } from './auth';
 import { AccessService } from './workspaces';
 import { PrismaService } from './prisma.service';
@@ -39,5 +40,17 @@ export class AnalyticsController {
     await this.access.project(req.user.sub, projectId);
     const sprints = await this.prisma.sprint.findMany({ where: { projectId }, orderBy: [{ startsAt: 'desc' }, { id: 'desc' }], take: 12, select: { id: true, name: true, status: true, startsAt: true, endsAt: true, completedAt: true, tasks: { select: { status: true, storyPoints: true } } } });
     return sprints.map(({ tasks, ...sprint }) => ({ ...sprint, taskCount: tasks.length, completedTasks: tasks.filter(task => task.status === 'DONE').length, plannedPoints: tasks.reduce((sum, task) => sum + task.storyPoints, 0), completedPoints: tasks.filter(task => task.status === 'DONE').reduce((sum, task) => sum + task.storyPoints, 0) }));
+  }
+
+  @Get('export.csv')
+  async csv(@Req() req: { user: { sub: string } }, @Param('projectId') projectId: string, @Res() res: Response) {
+    await this.access.project(req.user.sub, projectId);
+    const tasks = await this.prisma.task.findMany({ where: { projectId }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], select: { id: true, title: true, status: true, priority: true, storyPoints: true, createdAt: true, updatedAt: true } });
+    const cell = (value: string | number) => `"${String(value).replace(/"/g, '""').replace(/^[=+@\-\t\r]/, "'$&")}"`;
+    const rows = [['id', 'title', 'status', 'priority', 'storyPoints', 'createdAt', 'updatedAt'], ...tasks.map(task => [task.id, task.title, task.status, task.priority, task.storyPoints, task.createdAt.toISOString(), task.updatedAt.toISOString()])];
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="sprintforge-tasks.csv"');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.status(200).send(rows.map(row => row.map(cell).join(',')).join('\r\n') + '\r\n');
   }
 }
