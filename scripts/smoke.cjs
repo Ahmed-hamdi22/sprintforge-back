@@ -74,6 +74,7 @@ async function main() {
     const githubOutsider = await request('/auth/register', 'POST', { email: `github-${randomUUID()}@example.invalid`, name: 'GitHub Outsider', password: 'safe-test-password' }, undefined, 201);
     githubOutsiderId = githubOutsider.user.id;
     await require('./github-flow.cjs')({ request, prisma, token, memberToken: other.accessToken, otherToken: githubOutsider.accessToken, projectId: project.id });
+    await require('./analytics-flow.cjs')({ request, token, memberToken: other.accessToken, otherToken: githubOutsider.accessToken, projectId: project.id });
     if (process.env.FRONTEND_E2E_ROOT) {
       const path = require('node:path');
       await new Promise((resolve, reject) => {
