@@ -13,6 +13,7 @@
     "test:smoke": "node scripts/smoke.cjs",
     "test:realtime": "node --test scripts/notification-tickets.test.cjs scripts/notifications-gateway.test.cjs scripts/notification-delivery.test.cjs",
     "test:github": "node --test scripts/github-crypto.test.cjs",
+    "test:analytics": "node --test scripts/analytics.test.cjs",
     "lint": "eslint src scripts *.ts *.mjs --no-error-on-unmatched-pattern"
   },
   "dependencies": {

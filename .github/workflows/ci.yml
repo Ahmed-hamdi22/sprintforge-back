@@ -40,6 +40,7 @@ jobs:
       - run: npm run build
       - run: npm run test:realtime
       - run: npm run test:github
+      - run: npm run test:analytics
       - run: npm run db:migrate
       - name: Test API authorization and persistence
         run: |
