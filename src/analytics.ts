@@ -34,4 +34,10 @@ export class AnalyticsController {
     return { projectId, window, generatedAt: new Date().toISOString(), total: statusGroups.reduce((sum, item) => sum + item._count._all, 0), status, priority, points: Object.fromEntries(statuses.map(key => [key, statusGroups.find(item => item.status === key)?._sum.storyPoints || 0])), created, recentlyUpdatedDone, overdue };
   }
 
+  @Get('sprints')
+  async sprints(@Req() req: { user: { sub: string } }, @Param('projectId') projectId: string) {
+    await this.access.project(req.user.sub, projectId);
+    const sprints = await this.prisma.sprint.findMany({ where: { projectId }, orderBy: [{ startsAt: 'desc' }, { id: 'desc' }], take: 12, select: { id: true, name: true, status: true, startsAt: true, endsAt: true, completedAt: true, tasks: { select: { status: true, storyPoints: true } } } });
+    return sprints.map(({ tasks, ...sprint }) => ({ ...sprint, taskCount: tasks.length, completedTasks: tasks.filter(task => task.status === 'DONE').length, plannedPoints: tasks.reduce((sum, task) => sum + task.storyPoints, 0), completedPoints: tasks.filter(task => task.status === 'DONE').reduce((sum, task) => sum + task.storyPoints, 0) }));
+  }
 }
