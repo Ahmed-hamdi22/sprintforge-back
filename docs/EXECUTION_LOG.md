@@ -78,3 +78,9 @@ The user approved February 7, 2026 (Africa/Cairo) as the new selected metadata d
 
 The GitHub integration was implemented in a separate feature branch in each repository. Prisma generated successfully; an initial `prisma validate` without environment variables failed because `DATABASE_URL_UNPOOLED` was absent from the shell, and the schema was then compiled in the build. Local build, typecheck, lint, two cryptographic unit tests, and two GitHub browser tests passed. Attempts to refresh the Neon CLI session failed with an authorization-server network error; the old isolated test branch was unreachable and Docker was unavailable. Migration and complete API tests therefore remain CI gates on disposable PostgreSQL rather than claims of local success. No production migration was run at this stage.
 
+## Project analytics — actual execution November 7–8, 2026
+
+The user approved eleven February 9, 2026 Africa/Cairo author/committer metadata slots across both repositories: 09:00 overview API, 09:45 sprint metrics, 10:30 CSV, 11:15 API security tests, 12:00 disposable-PostgreSQL integration flow, 13:00 summary UI, 14:00 sprint UI, 15:00 period selector, 16:00 authenticated CSV proxy, 17:00 browser tests, and 18:00 documentation. These slots describe project metadata, not actual development dates. Actual work occurred November 7–8, 2026. Existing history remains unchanged.
+
+The analytics API and UI built and typechecked locally. Backend unit tests passed (2 tests), and a focused analytics browser test passed. Database-backed API flow and complete CI results remain merge gates; no production database migration is needed for this milestone.
+
